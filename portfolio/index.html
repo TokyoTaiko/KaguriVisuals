@@ -1,0 +1,746 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Alet Kaguri Portfolio</title>
+<meta name="description" content="Portfolio of Alet / Kaguri: creator, coder and video editor.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Arimo:ital,wght@0,400;0,700;1,400;1,700&display=swap">
+<style>
+  /* Single dark look: the portfolio is one purple world, so colours are fixed on purpose. */
+  :root { --bg: #0f001e; --fg: #e6d6ff; --accent: #cda0ff; color-scheme: dark; }
+  html, body { height: 100%; margin: 0; background: var(--bg); color: var(--fg); overflow: hidden; }
+  body { display: flex; align-items: center; justify-content: center; font-family: Arimo, Arial, sans-serif; }
+  canvas#c { display: block; background: var(--bg); touch-action: none; outline: none; user-select: none; -webkit-user-select: none; }
+  #boot { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; letter-spacing: .4em; font-size: 14px; color: var(--accent); background: var(--bg); transition: opacity .4s; }
+  #boot.done { opacity: 0; pointer-events: none; }
+  #rot { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 16px; text-align: center; font-size: 13px; color: var(--accent); display: none; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<canvas id="c" tabindex="0" aria-label="Interactive portfolio of ALET/KAGURI. Use arrow keys and Enter, or tap and click."></canvas>
+<div id="boot">LOADING</div>
+<div id="rot">Rotate your phone sideways for a bigger view.</div>
+<main class="sr" id="sr"></main>
+<noscript><p style="padding:16px">This portfolio needs JavaScript. Contact: tokyozaito@gmail.com</p></noscript>
+
+<script>
+(() => {
+'use strict';
+/* =====================================================================
+   EDIT YOUR INFO HERE
+   ===================================================================== */
+const NAME = "ALET/KAGURI";
+const ROLE = "Creator \u00B7 Coder \u00B7 Video Editor";
+const QUOTE = "How the FUCK did you do that?";
+const PROJECTS = [
+  ["C.H.L.O.E.", "An Ai assistant working that runs natively within your computer, and stores the memories inside your system itself. It can also be used to automate tasks, and can be used to create a personal assistant that can help you with your daily tasks.", "Python"],
+  ["DrawLayer", "A DaVinci Resolve plugin that lets you draw on your video with an iPad and Apple Pencil. It has 565 Photoshop brushes, layers, effects and Write-On animation, then places your drawing on the timeline as a transparent overlay.", "JavaScript / Electron / Node.js"],
+  ["Kopy Kat", "A DaVinci Resolve plugin that copies the look of any reference image onto your clip. It builds a 12-node grade for you (exposure, tone, hue mix, skin and more), fitted in Oklab with camera log support, and each node has its own amount slider.", "JavaScript / Electron / Node.js"],
+];
+const SKILLS = [["Davinci Resolve", 90], ["Color Grading", 85], ["Canva", 80], ["Photoshop", 60], ["JavaScript", 65], ["Node.js", 60], ["Electron", 55], ["Python", 55], ["After Effects", 10], ["Public Speaking", 88], ["Leadership", 92]];
+const ABOUT = "Hi, I'm Alet. I like building things that look as good as they work, bridging the gap between technical code and compelling visual design. " +
+  "I am a multi-disciplinary creator and coder who dives deep into software development, graphic design, and video editing, ensuring that every project has both functional architecture and polished aesthetics. " +
+  "Beyond the screen, I serve as a leader, Model United Nations (MUN) delegate, and public speaker, channeling clear articulation, diplomacy, and strategic thinking into collaborative environments. " +
+  "Right now, I am continuously expanding my technical stack, sharpening my media production workflows, and looking for dynamic opportunities where I can code, create, and lead innovative projects.";
+const CONTACT = [["Email", "tokyozaito@gmail.com"], ["GitHub", "github.com/TokyoTaiko"], ["Instagram", "instagram.com/kvguriii"], ["Location", "Cavite, Philippines"]];
+const MUSIC_FILE = "assets/music.mp3";   // e.g. "assets/music.mp3" to add looping background music (M mutes everything)
+
+const SECTIONS = ["PROJECT", "SKILLS", "ABOUT", "CONTACT"];
+const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
+const CONTACT_ICONS = { Email: "MAIL", GitHub: "GH", Instagram: "IG", Location: "PIN" };
+const SKILL_TABS = [
+  ["ALL", "ALL SKILLS & TOOLS", null],
+  ["EDITING", "VIDEO & MOTION EDITING", ["davinci", "after effects", "premiere", "resolve", "capcut", "video", "color"]],
+  ["DESIGN", "DESIGN & GRAPHICS", ["canva", "photoshop", "figma", "illustrator", "design"]],
+  ["CODE", "CODE & DEVELOPMENT", ["python", "javascript", "typescript", "node", "electron", "html", "css", "code", "react"]],
+  ["SPEAKING", "PUBLIC SPEAKING & LEADERSHIP", ["public speaking", "leadership", "speaking", "mun", "delegate", "debate"]],
+];
+const TAB_ART = { PROJECT: "project", SKILLS: "skills", ABOUT: "about", CONTACT: "mail" };
+const PAGE_ART = {
+  PROJECT: { opacity: .88, cx: 1000 }, SKILLS: { opacity: .80, cx: 1005 },
+  ABOUT: { opacity: .92, cx: 968 }, CONTACT: { opacity: .84, cx: 1005, centerY: 390 },
+};
+const PAGE_STYLE = { PROJECT: [false, "project"], SKILLS: [false, null], ABOUT: [false, null], CONTACT: [true, null] };
+
+/* ===================================================================== */
+const W = 1280, H = 720;
+const vpw = Math.min(innerWidth, innerHeight * 16 / 9) * (devicePixelRatio || 1);
+const RW = Math.round(Math.max(1280, Math.min(1920, vpw)));
+const RH = Math.round(H * RW / W), S = RW / W;
+
+const BG_TOP = [170, 80, 240], BG_MID = [95, 25, 200], BG_BOT = [40, 0, 120];
+const ACCENT = [205, 160, 255], SOFT = [220, 185, 255], DEEP = [40, 0, 100], INK = [45, 25, 85];
+const TITLE = [95, 20, 185], TAG = [145, 70, 220], RED = [235, 10, 30], PINK = [255, 105, 200], WHITE = [255, 255, 255];
+const BANNER = [16, 5, 48], CARD = [8, 10, 30], BAR_DARK = [74, 22, 168];
+const MENU_ORIGIN = [830, 490], MENU_ANGLE = 8, GAP = 74;
+const LOADING_SECONDS = 2.6, INTRO_SECONDS = 1.7;
+const ART_TINT = .65, ART_GLOW = .45, MENU_ART_OPACITY = .92, SFX_VOLUME = 1, MUSIC_VOLUME = .45;
+
+/* ---------------------------------------------------------- helpers */
+const rgba = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+const lerp = (a, b, t) => a + (b - a) * t;
+const mix = (a, b, t) => a.map((v, i) => Math.trunc(lerp(v, b[i], t)));
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const easeOut = t => 1 - Math.pow(1 - clamp(t), 3);
+const smooth3 = k => k * k * (3 - 2 * k);
+const rot = (pts, ang, cx, cy) => { const a = ang * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return pts.map(([x, y]) => [cx + x * c + y * s, cy - x * s + y * c]); };
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const lineH = s => Math.round(s * 1.17);
+
+function mk(w = W, h = H) { const c = document.createElement('canvas'); c.width = Math.round(w * S); c.height = Math.round(h * S); const x = c.getContext('2d'); x.setTransform(S, 0, 0, S, 0, 0); return { c, x }; }
+function mkReal(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, w); c.height = Math.max(1, h); return { c, x: c.getContext('2d') }; }
+
+const D = s => ({ f: `italic 400 ${s}px "Archivo Black","Arial Black",Impact,Arial,sans-serif`, s, asc: .92 });
+const B = (s, b = false, i = false) => ({ f: `${i ? 'italic ' : ''}${b ? 700 : 400} ${s}px Arimo,Arial,Helvetica,sans-serif`, s, asc: .905 });
+const meas = mk(4, 4).x;
+const tw = (fo, str) => { meas.font = fo.f; return meas.measureText(str).width; };
+function txt(c, str, x, y, fo, col, align = 'left') { c.font = fo.f; c.fillStyle = col; c.textAlign = align; c.textBaseline = 'alphabetic'; c.fillText(str, x, y + fo.s * fo.asc); }
+function txtC(c, str, cx, cy, fo, col) { c.font = fo.f; c.fillStyle = col; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillText(str, cx, cy + fo.s * .36); }
+function shadowText(c, str, x, y, fo, col, shadow, off = 3, edge = null) {
+  txt(c, str, x + off, y + off, fo, rgba(shadow), 'left');
+  if (edge) txt(c, str, x - 1, y - 1, fo, rgba(edge), 'left');
+  txt(c, str, x, y, fo, rgba(col), 'left');
+}
+function spaced(c, str, x, y, fo, col, sp) { let px = x; for (const ch of str) { txt(c, ch, px, y, fo, col); px += tw(fo, ch) + sp; } }
+function spacedW(fo, str, sp) { let w = 0; for (const ch of str) w += tw(fo, ch) + sp; return w - sp; }
+function wrap(str, fo, width) {
+  const lines = []; let cur = '';
+  for (const word of str.split(/\s+/).filter(Boolean)) {
+    const test = (cur + ' ' + word).trim();
+    if (tw(fo, test) <= width) cur = test; else { if (cur) lines.push(cur); cur = word; }
+  }
+  if (cur) lines.push(cur); return lines;
+}
+function poly(c, pts, fill) { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fillStyle = fill; c.fill(); }
+const slant = (x, y, w, h, sk = 14) => [[x + sk, y], [x + w, y], [x + w - sk, y + h], [x, y + h]];
+const slantBar = (c, x, y, w, h, col, sk = 10) => poly(c, [[x + sk, y], [x + w + sk, y], [x + w, y + h], [x, y + h]], col);
+function pill(c, x, y, w, h, fill, stroke) {
+  c.beginPath(); c.roundRect ? c.roundRect(x, y, w, h, h / 2) : c.rect(x, y, w, h);
+  c.fillStyle = fill; c.fill(); if (stroke) { c.strokeStyle = stroke; c.lineWidth = 1; c.stroke(); }
+}
+function titleCase(s) { return s.toLowerCase().replace(/(^|[^a-z])([a-z])/g, (m, a, b) => a + b.toUpperCase()); }
+
+/* ------------------------------------------------------------- assets */
+async function loadImg(url) {
+  try { const r = await fetch(url); if (!r.ok) throw 0; return await createImageBitmap(await r.blob()); }
+  catch (e) { return await new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = url; }); }
+}
+function scaled(img, dw, dh) { const o = mkReal(Math.round(dw * S), Math.round(dh * S)); o.x.imageSmoothingQuality = 'high'; o.x.drawImage(img, 0, 0, o.c.width, o.c.height); return o.c; }
+function fitArt(img, mw, mh) { const k = Math.min(mw / img.width, mh / img.height); return scaled(img, Math.max(1, Math.round(img.width * k)), Math.max(1, Math.round(img.height * k))); }
+function toHeight(img, h) { return scaled(img, Math.max(1, Math.trunc(img.width * h / img.height)), h); }
+function copyCanvas(src) { const o = mkReal(src.width, src.height); o.x.drawImage(src, 0, 0); return o; }
+function withPixels(o, fn) { try { const id = o.x.getImageData(0, 0, o.c.width, o.c.height); fn(id.data, o.c.width, o.c.height); o.x.putImageData(id, 0, 0); return true; } catch (e) { return false; } }
+
+function gradeArt(o, strength) {
+  const k = Math.trunc(255 * Math.min(1, strength) * .8), tint = mix([255, 255, 255], SOFT, strength), lift = mix([0, 0, 0], DEEP, .7 * strength);
+  withPixels(o, d => {
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i], g = d[i + 1], b = d[i + 2], gray = r * .299 + g * .587 + b * .114;
+      d[i] = Math.min(255, ((r * (255 - k) / 255 + gray * k / 255) * tint[0] / 255) + lift[0]);
+      d[i + 1] = Math.min(255, ((g * (255 - k) / 255 + gray * k / 255) * tint[1] / 255) + lift[1]);
+      d[i + 2] = Math.min(255, ((b * (255 - k) / 255 + gray * k / 255) * tint[2] / 255) + lift[2]);
+    }
+  });
+  return o;
+}
+function featherAlpha(o, [fl, fr, ft, fb]) {
+  const f = (d, a) => a > 0 && d < a ? smooth3(d / a) : 1;
+  withPixels(o, (d, w, h) => {
+    for (let y = 0; y < h; y++) {
+      const fy = Math.min(f(Math.floor(y / S), ft), f(Math.floor((h - 1 - y) / S), fb));
+      for (let x = 0; x < w; x++) {
+        const m = Math.min(fy, f(Math.floor(x / S), fl), f(Math.floor((w - 1 - x) / S), fr));
+        if (m < 1) d[(y * w + x) * 4 + 3] *= m;
+      }
+    }
+  });
+}
+function hasBackdrop(c) { try { const x = c.getContext('2d'), w = c.width, h = c.height; return [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]].every(p => x.getImageData(p[0], p[1], 1, 1).data[3] > 250); } catch (e) { return false; } }
+
+/* Paint a character INTO a scene (ctx c, design coordinates) */
+function bakeArt(c, artCanvas, x, y, feather, opacity) {
+  const art = gradeArt(copyCanvas(artCanvas), ART_TINT);
+  const X = Math.round(x * S), Y = Math.round(y * S);
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
+  if (hasBackdrop(art.c)) {
+    const flat = mkReal(art.c.width, art.c.height); flat.x.fillStyle = '#fff'; flat.x.fillRect(0, 0, flat.c.width, flat.c.height); flat.x.drawImage(art.c, 0, 0);
+    flat.x.globalAlpha = 1 - opacity; flat.x.fillStyle = '#fff'; flat.x.fillRect(0, 0, flat.c.width, flat.c.height);
+    c.globalCompositeOperation = 'multiply'; c.drawImage(flat.c, X, Y); c.restore(); return;
+  }
+  if (feather.some(v => v)) featherAlpha(art, feather);
+  if (ART_GLOW > 0) {
+    const P = Math.round(36 * S), big = mkReal(art.c.width + 2 * P, art.c.height + 2 * P);
+    big.x.drawImage(art.c, P, P);
+    let cur = big.c;
+    while (cur.width > big.c.width / 14) { const n = mkReal(Math.ceil(cur.width / 2), Math.ceil(cur.height / 2)); n.x.imageSmoothingQuality = 'high'; n.x.drawImage(cur, 0, 0, n.c.width, n.c.height); cur = n.c; }
+    const halo = mkReal(big.c.width, big.c.height); halo.x.imageSmoothingQuality = 'high'; halo.x.drawImage(cur, 0, 0, halo.c.width, halo.c.height);
+    halo.x.globalCompositeOperation = 'source-in'; halo.x.fillStyle = rgba(SOFT); halo.x.fillRect(0, 0, halo.c.width, halo.c.height);
+    c.globalAlpha = ART_GLOW; c.drawImage(halo.c, X - P, Y - P);
+  }
+  c.globalAlpha = opacity; c.drawImage(art.c, X, Y); c.restore();
+}
+
+/* ------------------------------------------------------- static art */
+function paintBackground(c) {
+  const g = c.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, rgba(BG_TOP)); g.addColorStop(.5, rgba(BG_MID)); g.addColorStop(1, rgba(BG_BOT));
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+}
+function applyVignette(c) {
+  c.lineWidth = 1;
+  for (let i = 0; i < 70; i++) { c.strokeStyle = rgba([25, 0, 55], 120 * Math.pow(1 - i / 70, 2) / 255); c.strokeRect(i + .5, i + .5, W - 2 * i - 1, H - 2 * i - 1); }
+}
+function lightShafts(c) {
+  for (const [x, wd, a] of [[260, 70, 24], [430, 150, 15], [640, 46, 22], [820, 120, 13], [1040, 60, 16]])
+    poly(c, [[x, -10], [x + wd, -10], [x + wd - 340, H + 10], [x - 340, H + 10]], rgba(WHITE, a / 255));
+}
+function bloom(c, cx, cy, R, col, strength) {
+  const g = c.createRadialGradient(cx, cy, 0, cx, cy, R);
+  for (let i = 0; i <= 24; i++) { const d = i / 24; g.addColorStop(d, rgba(col, strength * Math.pow(1 - d, 1.8))); }
+  c.fillStyle = g; c.fillRect(cx - R, cy - R, 2 * R, 2 * R);
+}
+function applyFog(c, height = 190, col = DEEP, strength = .8) {
+  const g = c.createLinearGradient(0, H - height, 0, H);
+  for (let i = 0; i <= 20; i++) { const k = i / 20; g.addColorStop(k, rgba(col, strength * Math.pow(k, 1.6))); }
+  c.fillStyle = g; c.fillRect(0, H - height, W, height);
+}
+let grainNoise = null;
+function applyGrain(o, amount = 11) {
+  if (!grainNoise) {
+    const r = rng(5), sm = mkReal(Math.ceil(RW / 3), Math.ceil(RH / 3)), id = sm.x.createImageData(sm.c.width, sm.c.height);
+    for (let i = 0; i < id.data.length; i += 4) { const v = Math.floor(r() * (amount + 1)); id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 255; }
+    sm.x.putImageData(id, 0, 0);
+    const big = mkReal(RW, RH); big.x.imageSmoothingQuality = 'high'; big.x.drawImage(sm.c, 0, 0, RW, RH);
+    try { const d = big.x.getImageData(0, 0, RW, RH).data; grainNoise = new Int8Array(RW * RH); for (let i = 0; i < grainNoise.length; i++) grainNoise[i] = d[i * 4] - Math.floor(amount / 2); } catch (e) { grainNoise = new Int8Array(0); }
+  }
+  if (!grainNoise.length) return;
+  withPixels(o, d => { for (let i = 0, p = 0; p < grainNoise.length; p++, i += 4) { const n = grainNoise[p]; d[i] = clamp(d[i] + n, 0, 255); d[i + 1] = clamp(d[i + 1] + n, 0, 255); d[i + 2] = clamp(d[i + 2] + n, 0, 255); } });
+}
+
+function makeMenuScene(charImg) {
+  const o = mk(); const c = o.x; paintBackground(c);
+  // soft white fade on the left
+  const fw = Math.ceil(630 * S), tmp = mkReal(fw, o.c.height), id = tmp.x.createImageData(fw, o.c.height), d = id.data;
+  const white = [250, 247, 255], lilac = [185, 120, 255];
+  for (let y = 0; y < o.c.height; y++) {
+    const yd = y / S, edge = lerp(330, 190, yd / (H - 1));
+    let m = [1, 1, 1]; if (yd >= H / 2) { const k = Math.pow((yd - H / 2) / (H / 2), 1.4); m = mix([255, 255, 255], [75, 30, 175], k).map(v => v / 255); }
+    for (let x = 0; x < fw; x++) {
+      const xd = x / S, i = (y * fw + x) * 4; let col = white, a = 0;
+      if (xd < edge) a = 255; else if (xd < edge + 300) { const k = (xd - edge) / 299; col = mix(white, lilac, k); a = 255 * (1 - smooth3(k)); }
+      d[i] = col[0] * m[0]; d[i + 1] = col[1] * m[1]; d[i + 2] = col[2] * m[2]; d[i + 3] = a;
+    }
+  }
+  tmp.x.putImageData(id, 0, 0); c.drawImage(tmp.c, 0, 0, fw / S, H);
+  lightShafts(c);
+  if (charImg) {
+    const artH = Math.trunc(H * .98), art = toHeight(charImg, artH), aw = Math.round(art.width / S);
+    const px = 6, py = H - artH;
+    bloom(c, px + Math.trunc(aw / 2), Math.trunc(H * .36), 380, SOFT, .55);
+    bakeArt(c, art, px, py, [0, 150, 24, 0], MENU_ART_OPACITY);
+  } else {
+    txtC(c, NAME.split(/[\s/]+/).map(p => p[0]).join('').slice(0, 2), 200, 360, D(300), rgba([222, 200, 250]));
+  }
+  applyFog(c, 170); applyVignette(c); applyGrain(o); return o.c;
+}
+
+function makePageBg(dark, kind, art, p) {
+  const o = mk(), c = o.x; paintBackground(c);
+  if (dark) { c.fillStyle = 'rgba(8,0,30,' + 168 / 255 + ')'; c.fillRect(0, 0, W, H); }
+  lightShafts(c);
+  if (art) {
+    const aw = Math.round(art.width / S), ah = Math.round(art.height / S);
+    const rx = Math.round(p.cx - aw / 2), ry = p.centerY != null ? Math.round(p.centerY - ah / 2) : 714 - ah;
+    bloom(c, rx + aw / 2, ry + Math.trunc(ah / 3), 320, SOFT, .5);
+    bakeArt(c, art, rx, ry, [64, 28, 20, 36], p.opacity);
+  }
+  applyFog(c, 150); applyVignette(c);
+  if (kind === 'project') {
+    poly(c, [[300, -40], [344, -40], [734, H + 40], [690, H + 40]], 'rgba(40,0,110,' + 80 / 255 + ')');
+    c.save(); c.beginPath(); [[-40, -40], [300, -40], [690, H + 40], [-40, H + 40]].forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.clip();
+    const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(252,248,255,' + 246 / 255 + ')'); g.addColorStop(1, 'rgba(222,204,248,' + 246 / 255 + ')');
+    c.fillStyle = g; c.fillRect(0, 0, W, H); c.restore();
+    poly(c, [[296, -40], [308, -40], [698, H + 40], [686, H + 40]], rgba(ACCENT, 235 / 255));
+  }
+  c.fillStyle = rgba(SOFT, 26 / 255); c.beginPath(); c.arc(1062, 150, 300, 0, 7); c.fill();
+  for (let gx = 0; gx < 36; gx++) for (let gy = 0; gy < 14; gy++) { const a = Math.trunc(46 * (1 - gx / 36) * (1 - gy / 14)); if (a > 3) { c.fillStyle = rgba(WHITE, a / 255); c.beginPath(); c.arc(18 + gx * 22, 16 + gy * 22, 3, 0, 7); c.fill(); } }
+  for (let gx = 0; gx < 30; gx++) for (let gy = 0; gy < 8; gy++) { c.fillStyle = rgba(WHITE, Math.trunc(38 * (1 - gy / 8)) / 255); c.beginPath(); c.arc(430 + gx * 22, 640 + gy * 20, 3, 0, 7); c.fill(); }
+  if (dark) {
+    c.fillStyle = rgba(WHITE, 30 / 255); c.beginPath();
+    for (let gx = 0; gx <= W / 10; gx++) for (let gy = 0; gy <= H / 10; gy++) { c.moveTo(gx * 10 + 5, gy * 10 + 4); c.arc(gx * 10 + 4, gy * 10 + 4, 1, 0, 7); }
+    c.fill();
+    c.save(); c.globalAlpha = 78 / 255; txt(c, 'CH', 66, 8, D(150), rgba(SOFT)); spaced(c, 'CHLOE', 66, 134, D(44), rgba(SOFT), 4); c.globalAlpha = 84 / 255; txt(c, 'RELOAD', 150, 170, D(64), rgba(SOFT)); c.restore();
+  }
+  c.save(); c.globalAlpha = (dark ? 16 : 26) / 255; const gl = lineH(120); c.translate(W - 6 - gl / 2, 210 + tw(D(120), 'RELOAD') / 2); c.rotate(-Math.PI / 2); txt(c, 'RELOAD', -tw(D(120), 'RELOAD') / 2, -gl / 2, D(120), rgba(SOFT)); c.restore();
+  if (kind !== 'project') poly(c, [[-40, H - 92], [560, H + 10], [-40, H + 10]], 'rgba(12,0,42,' + 110 / 255 + ')');
+  applyGrain(o); return o.c;
+}
+
+/* ----------------------------------------------- animated pieces */
+class Bubbles {
+  constructor(n = 14, seed = 3) { this.r = rng(seed); this.items = Array.from({ length: n }, () => this.nu(this.r() * H)); }
+  nu(y) { const r = this.r; return [480 + r() * (W - 520), y, 4 + r() * 12, 14 + r() * 26, r() * 6.28]; }
+  draw(c, dt, t) {
+    c.strokeStyle = rgba(SOFT); c.lineWidth = 2;
+    for (const b of this.items) { b[1] -= b[3] * dt; if (b[1] < -20) { const n = this.nu(H + 20); for (let i = 0; i < 5; i++) b[i] = n[i]; }
+      c.beginPath(); c.arc(b[0] + Math.sin(t * 1.2 + b[4]) * 10, b[1], Math.round(b[2]), 0, 7); c.stroke(); }
+  }
+}
+class Shards {
+  constructor(n = 18) { const r = rng(9), cols = [ACCENT, SOFT, PINK, WHITE]; this.items = Array.from({ length: n }, () => ({ x: r() * W, y: r() * H, s: 6 + r() * 14, v: 10 + r() * 24, ph: r() * 6.28, spin: -1.5 + r() * 3, c: cols[Math.floor(r() * 4)], a: 50 + Math.floor(r() * 81) })); this.r = r; }
+  update(dt) { for (const it of this.items) { it.y -= it.v * dt; if (it.y < -24) { it.y = H + 24; it.x = this.r() * W; } } }
+  draw(c, t) { for (const it of this.items) { const x = it.x + Math.sin(t * .9 + it.ph) * 16; poly(c, rot([[0, -it.s], [it.s * .8, it.s], [-it.s * .8, it.s]], (t * it.spin + it.ph) * 180 / Math.PI, x, it.y), rgba(it.c, it.a / 255)); } }
+}
+class Splash {
+  constructor() {
+    const r = rng(11); const pick = a => a[Math.floor(r() * a.length)];
+    this.items = Array.from({ length: 64 }, () => ({ a: (-130 + r() * 80) * Math.PI / 180, v: 240 + r() * 640, len: 40 + r() * 160, w: 8 + r() * 18, r: 6 + r() * 24, d: r() * .3, kind: pick(['streak', 'streak', 'ring', 'blob']), c: pick([SOFT, ACCENT, ACCENT, PINK]) }));
+  }
+  draw(c, ip) {
+    if (ip > 1.4) return; const ox = W * .6, oy = H * .72;
+    for (const it of this.items) {
+      const k = (ip - .05 - it.d) / .95; if (k <= 0 || k >= 1) continue;
+      const e = easeOut(k), ca = Math.cos(it.a), sa = Math.sin(it.a), x = ox + ca * it.v * e * .8, y = oy + sa * it.v * e * .8, col = rgba(it.c, 235 * Math.pow(1 - k, 1.4) / 255);
+      if (it.kind === 'streak') { const ln = it.len * (1 - .5 * k), w = it.w * (1 - k), px = -sa, py = ca; poly(c, [[x + px * w, y + py * w], [x - px * w, y - py * w], [x - ca * ln, y - sa * ln]], col); }
+      else if (it.kind === 'ring') { c.strokeStyle = col; c.lineWidth = 3; c.beginPath(); c.arc(x, y, Math.max(3, it.r * (.6 + e)), 0, 7); c.stroke(); }
+      else { c.fillStyle = col; c.beginPath(); c.arc(x, y, Math.max(2, it.r * (1 - .5 * k)), 0, 7); c.fill(); }
+    }
+  }
+}
+function makeCaustics(seed) {
+  const r = rng(seed), o = mk(), c = o.x;
+  for (let i = 0; i < 90; i++) {
+    const x = 160 + r() * (W - 160), y = H * .26 * Math.pow(r(), 1.7), bw = 10 + r() * 36, bh = 4 + r() * 10, a = Math.trunc((45 + r() * 85) * Math.max(0, 1 - y / (H * .28)));
+    if (a > 8) { c.fillStyle = rgba(SOFT, a / 255); c.beginPath(); c.ellipse(x + bw / 2, y + bh / 2, bw / 2, bh / 2, 0, 0, 7); c.fill(); }
+  }
+  return o.c;
+}
+function makeRays() {
+  const o = mk(), c = o.x;
+  for (const [x0, wd, a] of [[470, 70, 30], [640, 120, 24], [860, 60, 34], [1010, 140, 22], [1180, 80, 28]])
+    poly(c, [[x0, -40], [x0 + wd, -40], [x0 + wd - 520, H + 40], [x0 - 520, H + 40]], rgba([235, 215, 255], a / 255));
+  c.globalCompositeOperation = 'destination-in';
+  const g = c.createLinearGradient(0, 0, 0, H); for (let i = 0; i <= 20; i++) { const k = i / 20; g.addColorStop(k, rgba(WHITE, Math.pow(Math.max(0, 1 - k / .9), 1.4))); }
+  c.fillStyle = g; c.fillRect(0, 0, W, H); return o.c;
+}
+function makeLoadingBg() {
+  const o = mk(), c = o.x, top = mix(BG_TOP, WHITE, .18);
+  const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, rgba(top)); g.addColorStop(.92, rgba(BG_MID)); g.addColorStop(1, rgba(BG_MID));
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  const gx = W * .8, gy = H * .12, rg = c.createRadialGradient(gx, gy, 0, gx, gy, 560);
+  for (let i = 0; i <= 24; i++) { const d = i / 24; rg.addColorStop(d, rgba(WHITE, 70 * Math.pow(1 - d, 2) / 255)); }
+  c.fillStyle = rg; c.fillRect(gx - 560, gy - 560, 1120, 1120);
+  for (const [x0, wd, a] of [[560, 80, 22], [760, 130, 18], [980, 70, 24], [1160, 110, 16]]) poly(c, [[x0, -40], [x0 + wd, -40], [x0 + wd - 420, H + 40], [x0 - 420, H + 40]], rgba(WHITE, a / 255));
+  c.strokeStyle = rgba(WHITE, 14 / 255); c.lineWidth = 1; c.beginPath();
+  for (let x = 0; x < W; x += 28) { c.moveTo(x + .5, 0); c.lineTo(x + .5, H); } for (let y = 0; y < H; y += 28) { c.moveTo(0, y + .5); c.lineTo(W, y + .5); } c.stroke();
+  const f = D(150), gw = tw(f, NAME), gh = lineH(150), a = 5 * Math.PI / 180, bw = gw * Math.cos(a) + gh * Math.sin(a), bh = gw * Math.sin(a) + gh * Math.cos(a);
+  c.save(); c.globalAlpha = 26 / 255; c.translate(40 + bw / 2, H - 30 - bh / 2); c.rotate(-a); txt(c, NAME, -gw / 2, -gh / 2, f, rgba(WHITE)); c.restore();
+  const right = W - 64;
+  poly(c, [[right - 500, H - 250], [right + 34, H - 270], [right + 6, H - 84], [right - 530, H - 66]], 'rgba(22,0,66,' + 150 / 255 + ')');
+  poly(c, [[right - 500, H - 250], [right + 34, H - 270], [right + 33, H - 262], [right - 500, H - 242]], rgba(ACCENT, 200 / 255));
+  applyVignette(c); return o.c;
+}
+function makeBarSprites() {
+  const white = [[-250, -30], [260, -46], [150, 42], [-200, 30]], pink = white.map(([x, y]) => [x - 26, y - 14]); pink[1] = [pink[1][0] + 70, pink[1][1] - 6];
+  const shadow = white.map(([x, y]) => [x + 16, y + 22]);
+  return [[shadow, 'rgba(18,0,60,' + 120 / 255 + ')'], [pink, rgba(PINK)], [white, rgba(WHITE)]].map(([p, col]) => [rot(p, MENU_ANGLE, 0, 0), col]);
+}
+
+/* ------------------------------------------------------------ sound */
+const audio = { ac: null, bufs: {}, raw: {}, muted: false, music: null };
+const SFX = ['move', 'open', 'back', 'enter', 'exit', 'intro'];
+function fetchSounds() { SFX.forEach(n => { audio.raw[n] = fetch('assets/' + n + '.mp3').then(r => r.arrayBuffer()).catch(() => null); }); }
+async function initAudio() {
+  if (audio.ac) { if (audio.ac.state === 'suspended') audio.ac.resume(); return; }
+  try {
+    audio.ac = new (window.AudioContext || window.webkitAudioContext)();
+    await Promise.all(SFX.map(async n => { const ab = await audio.raw[n]; if (!ab) return; audio.bufs[n] = await new Promise(res => audio.ac.decodeAudioData(ab.slice(0), res, () => res(null))); }));
+  } catch (e) { audio.ac = null; }
+  // music is set up on its own so a bad music file or path can never silence the sound effects
+  try { if (MUSIC_FILE) { audio.music = new Audio(MUSIC_FILE); audio.music.loop = true; audio.music.volume = MUSIC_VOLUME; audio.music.addEventListener('error', () => { audio.music = null; }); } } catch (e) { audio.music = null; }
+}
+function play(n) {
+  if (audio.muted) return;
+  if (!audio.ac || !audio.bufs[n]) { try { const a = new Audio('assets/' + n + '.mp3'); a.volume = Math.min(1, SFX_VOLUME); a.play().catch(() => {}); } catch (e) {} return; } // fallback, e.g. when the page is opened straight from a folder
+  const s = audio.ac.createBufferSource(), g = audio.ac.createGain(); s.buffer = audio.bufs[n]; g.gain.value = SFX_VOLUME; s.connect(g); g.connect(audio.ac.destination); s.start();
+}
+function startMusic() { if (audio.music && !audio.muted) audio.music.play().catch(() => {}); }
+function toggleMute() { audio.muted = !audio.muted; if (audio.music) { if (audio.muted) audio.music.pause(); else startMusic(); } }
+
+/* ------------------------------------------------------------ main */
+const canvas = document.getElementById('c');
+canvas.width = RW; canvas.height = RH;
+const ctx = canvas.getContext('2d'); ctx.setTransform(S, 0, 0, S, 0, 0);
+function fit() {
+  const iw = window.innerWidth, ih = window.innerHeight, k = Math.min(iw / 16, ih / 9);
+  canvas.style.width = Math.floor(16 * k) + 'px'; canvas.style.height = Math.floor(9 * k) + 'px';
+  document.getElementById('rot').style.display = ih > iw ? 'block' : 'none';
+}
+addEventListener('resize', fit); fit();
+
+// accessible / searchable copy of the content
+document.getElementById('sr').innerHTML = '<h1>' + NAME + '</h1><p>' + ROLE + '</p><h2>About</h2><p>' + ABOUT + '</p><h2>Projects</h2>' +
+  PROJECTS.map(p => '<h3>' + p[0] + '</h3><p>' + p[1] + ' (' + p[2] + ')</p>').join('') + '<h2>Skills</h2><ul>' + SKILLS.map(s => '<li>' + s[0] + ' ' + s[1] + '%</li>').join('') + '</ul><h2>Contact</h2><ul>' + CONTACT.map(c => '<li>' + c[0] + ': ' + c[1] + '</li>').join('') + '</ul>';
+
+const skillTabIndex = n => { const l = n.toLowerCase(); for (let i = 0; i < SKILL_TABS.length; i++) { const k = SKILL_TABS[i][2]; if (k && k.some(w => l.includes(w))) return i; } return 3; };
+const filteredSkills = tab => tab === 0 ? SKILLS.slice() : SKILLS.filter(s => skillTabIndex(s[0]) === tab);
+function contactUrl(label, value) {
+  const l = label.toLowerCase(), v = value.trim();
+  if (l === 'email' || l === 'mail') return 'mailto:' + v;
+  if (['github', 'instagram', 'twitter', 'x', 'website', 'web'].includes(l)) return v.startsWith('http') ? v : 'https://' + v;
+  return null;
+}
+function openLink(url) {
+  const a = document.createElement('a'); a.href = url; if (!url.startsWith('mailto:')) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+let A = null;   // assets/scenes, built in init()
+const st = {
+  t: 0, phase: 'boot', loadT: 0, introT: 0, pageOpen: null, pageProgress: 0, wipeT: 1, flash: 0,
+  selected: 0, barPos: 0, amounts: SECTIONS.map(() => 0),
+  projSel: 0, projAmt: PROJECTS.map(() => 0), contactSel: 0, contactAmt: CONTACT.map(() => 0), skillTab: 0, skillAnim: 1,
+  centers: [], hits: {}, hintHits: [], toast: null, gatePulse: 0,
+};
+
+/* ---- menu helpers */
+const itemCenter = (i, a) => rot([[-i * 12 + a * 34, (i - (SECTIONS.length - 1) / 2) * GAP]], MENU_ANGLE, MENU_ORIGIN[0], MENU_ORIGIN[1])[0];
+function drawHint(c, x, y, key, label) {
+  const kw = tw(B(15, true), key) + 20; pill(c, x, y, kw, 26, rgba(WHITE)); txt(c, key, x + 10, y + 5, B(15, true), rgba(DEEP));
+  txt(c, label, x + kw + 8, y - 2, D(20), rgba(WHITE)); return [x + kw + 8 + tw(D(20), label) + 26, { x, y, w: kw + 8 + tw(D(20), label), h: 26 }];
+}
+function drawMenuHints(c) {
+  const hints = [['UP/DOWN', 'Select'], ['ENTER', 'Confirm'], ['ESC', 'Close'], ['M', audio.muted ? 'Unmute' : 'Sound']];
+  let hx = W - 60 - hints.reduce((s, [k, l]) => s + tw(B(15, true), k) + 20 + 8 + tw(D(20), l) + 26, 0) + 26;
+  for (const [k, l] of hints) { const [nx, r] = drawHint(c, hx, H - 52, k, l); st.hintHits.push({ ...r, key: k }); hx = nx; }
+}
+function drawMenu(c, intro) {
+  const N = SECTIONS.length, barIn = intro == null ? 1 : easeOut((intro - .3) / .5);
+  const bx = -st.barPos * 12 + 44 + Math.sin(st.t * 3) * 3, by = (st.barPos - (N - 1) / 2) * GAP, [cx, cy] = rot([[bx, by]], MENU_ANGLE, ...MENU_ORIGIN)[0];
+  c.save(); c.globalAlpha = barIn; c.translate(cx + (1 - barIn) * 260, cy); for (const [p, col] of A.bars) poly(c, p, col); c.restore();
+  const centers = [];
+  SECTIONS.forEach((label, i) => {
+    const a = st.amounts[i], e = intro == null ? 1 : easeOut((intro - .30 - i * .10) / .55), fo = D(Math.round(lerp(50, 66, a)));
+    const col = mix(ACCENT, RED, a), shadow = a < .5 ? [40, 0, 110] : [255, 190, 215], [ix, iy] = itemCenter(i, a);
+    c.save(); c.globalAlpha = e; c.translate(ix + (1 - e) * 260, iy); c.rotate(-MENU_ANGLE * Math.PI / 180);
+    const pad = a < .5 ? 1 : 0, ox = (pad - 3) / 2;
+    txtC(c, label, ox + 3, ox + 3, fo, rgba(shadow)); if (pad) txtC(c, label, ox - 1, ox - 1, fo, rgba(WHITE)); txtC(c, label, ox, ox, fo, rgba(col));
+    c.restore(); centers.push([ix, iy]);
+  });
+  st.centers = centers;
+}
+function drawWipe(c, k) {
+  k = smooth3(k); const ex = lerp(-120, W + 150, k), edge = y => ex + (H / 2 - y) * .2;
+  for (let y0 = 0; y0 < H; y0 += 6) { const rs = Math.max(0, Math.trunc(edge(y0 + 3))); if (rs < W) c.drawImage(A.snap.c, rs * S, y0 * S, (W - rs) * S, 6 * S, rs, y0, W - rs, 6); }
+  poly(c, [[edge(0), 0], [edge(0) + 16, 0], [edge(H) + 16, H], [edge(H), H]], rgba(PINK));
+  poly(c, [[edge(0) - 54, 0], [edge(0), 0], [edge(H), H], [edge(H) - 54, H]], rgba(WHITE));
+}
+
+/* ---- page chrome */
+function drawPageHeader(c, title, nameCol = ACCENT, nameShadow = DEEP) {
+  const f = B(17, true, true);
+  spaced(c, NAME, 50, 45, f, rgba(nameShadow), 7); spaced(c, NAME, 47, 42, f, rgba(nameCol), 7);
+  const bw = Math.max(470, tw(D(68), title) + 150);
+  poly(c, [[-24, 60], [bw + 16, 40], [bw + 2, 72], [-24, 90]], rgba(ACCENT, 70 / 255));
+  poly(c, [[-24, 68], [bw + 10, 50], [bw + 3, 62], [-24, 80]], rgba(ACCENT));
+  poly(c, [[-24, 80], [bw + 3, 62], [bw - 30, 152], [-24, 152]], rgba(BANNER));
+  poly(c, [[bw + 3, 62], [bw + 10, 50], [bw - 22, 152], [bw - 30, 152]], rgba(ACCENT));
+  shadowText(c, title, 42, 76, D(68), WHITE, [70, 10, 150]);
+}
+function drawPageHints(c, hints, align = 'right') {
+  const items = hints.map(([k, l]) => ({ k, l, kw: tw(B(13, true), k) + 20, lw: tw(D(19), l) }));
+  const total = items.reduce((s, i) => s + i.kw + 8 + i.lw + 28, 0);
+  let x = align === 'right' ? W - 44 - (total - 28) : 44;
+  for (const i of items) {
+    pill(c, x, H - 46, i.kw, 26, rgba(mix(TITLE, DEEP, .35)), rgba(ACCENT));
+    txtC(c, i.k, x + i.kw / 2, H - 46 + 13, B(13, true), rgba(WHITE));
+    txt(c, i.l, x + i.kw + 9, H - 43, D(19), rgba(DEEP)); txt(c, i.l, x + i.kw + 8, H - 44, D(19), rgba(WHITE));
+    st.hintHits.push({ x, y: H - 48, w: i.kw + 8 + i.lw, h: 30, key: i.k }); x += i.kw + 8 + i.lw + 28;
+  }
+}
+function drawListBar(c, x, y, w, h, amt, numeral, title, sub) {
+  const grow = Math.trunc(46 * amt);
+  poly(c, slant(x, y, w + 64 + grow, h, 16).map(([px, py]) => [px + 6, py + 8]), 'rgba(20,0,55,' + 130 / 255 + ')');
+  poly(c, slant(x, y, 64, h, 16), rgba(BANNER)); txtC(c, numeral, x + 34, y + Math.trunc(h / 2) + 1, D(22), rgba(WHITE));
+  const p = slant(x + 64, y, w + grow, h, 16); poly(c, p, rgba(BAR_DARK));
+  poly(c, [p[0], p[1], [p[1][0] - 8, p[1][1] + h * .42], [p[0][0] - 8, p[0][1] + h * .42]], rgba(mix(BAR_DARK, ACCENT, .45), 120 / 255));
+  if (amt > .03) { poly(c, p, rgba(WHITE, amt)); poly(c, [[p[1][0] - 26, p[1][1]], p[1], p[2], [p[2][0] - 26, p[2][1]]], rgba(RED, amt)); }
+  const sel = amt > .5;
+  txt(c, title, x + 94, y + 6, B(24, true, true), rgba(sel ? INK : WHITE)); txt(c, sub, x + 95, y + h - 24, B(14, sel, true), rgba(sel ? TAG : SOFT));
+  return { x, y, w: w + 64 + grow, h };
+}
+
+/* ---- pages */
+function pageProject(c) {
+  c.drawImage(A.pageBg.PROJECT, 0, 0, W, H); A.shards.draw(c, st.t);
+  drawPageHeader(c, 'PROJECT', TITLE, WHITE);
+  const hits = []; PROJECTS.forEach(([title, , tech], i) => hits.push({ ...drawListBar(c, 52, 202 + i * 74, 505, 60, st.projAmt[i], ROMAN[i], title, tech), i }));
+  const [title, desc, tech] = PROJECTS[st.projSel], x = 52, y = 436, w = 672, h = 208;
+  const card = [[x, y], [x + w - 26, y], [x + w, y + 26], [x + w, y + h], [x, y + h]];
+  poly(c, card.map(([a, b]) => [a + 7, b + 9]), 'rgba(18,0,48,' + 150 / 255 + ')'); poly(c, card, rgba(CARD, 238 / 255)); poly(c, [[x, y], [x + 7, y], [x + 7, y + h], [x, y + h]], rgba(ACCENT));
+  spaced(c, 'PROJECT DETAILS', x + 28, y + 18, B(13, true), rgba(PINK), 6);
+  txt(c, title, x + 28, y + 38, D(27), rgba(WHITE));
+  let ly = y + 76; for (const l of wrap(desc, B(18), w - 56).slice(0, 4)) { txt(c, l, x + 28, ly, B(18), rgba([226, 214, 248])); ly += 23; }
+  txt(c, 'Tech:  ' + tech, x + 28, y + h - 32, B(16, true), rgba(SOFT));
+  drawPageHints(c, [['UP/DOWN', 'Select'], ['ESC', 'Back']]); st.hits = { projects: hits };
+}
+function pageSkills(c) {
+  c.drawImage(A.pageBg.SKILLS, 0, 0, W, H); A.shards.draw(c, st.t); drawPageHeader(c, 'SKILLS');
+  const hits = []; let x = 52;
+  SKILL_TABS.forEach(([label], i) => {
+    const on = i === st.skillTab;
+    if (on) poly(c, slant(x - 2, 194, 152, 42, 13), rgba(WHITE)); else poly(c, slant(x - 1, 195, 150, 40, 13), rgba(ACCENT, 140 / 255));
+    poly(c, slant(x, 196, 148, 38, 12), on ? rgba(ACCENT) : rgba(BANNER, 235 / 255));
+    txt(c, String(i + 1).padStart(2, '0'), x + 14, 206, B(14, true), rgba(on ? DEEP : ACCENT)); txt(c, label, x + 44, 206, B(15, true), rgba(on ? DEEP : WHITE));
+    hits.push({ x, y: 196, w: 148, h: 38, i }); x += 158;
+  });
+  const heading = SKILL_TABS[st.skillTab][1]; shadowText(c, heading, 54, 256, D(25), WHITE, DEEP, 2);
+  const lx = 68 + tw(D(25), heading) + 2; poly(c, [[lx, 272], [900, 264], [900, 268], [lx, 276]], rgba(ACCENT, 200 / 255));
+  const skills = filteredSkills(st.skillTab);
+  if (!skills.length) txt(c, 'No skills listed here yet.', 56, 320, B(20, false, true), rgba(SOFT));
+  const pitch = Math.min(52, Math.floor(398 / Math.max(1, skills.length))), rh = pitch - 8, k = rh / 44, fs = Math.round(19 * Math.max(.8, k));
+  skills.forEach(([name, pct], i) => {
+    const y = 292 + i * pitch, pts = slant(44, y, 858, rh, 14);
+    poly(c, pts.map(([a, b]) => [a + 5, b + 7]), 'rgba(16,4,44,' + 120 / 255 + ')'); poly(c, pts, rgba(CARD, 232 / 255));
+    poly(c, [pts[0], [pts[0][0] + 6, pts[0][1]], [pts[3][0] + 6, pts[3][1]], pts[3]], rgba(ACCENT));
+    txt(c, name, 72, y + Math.round(11 * k), B(fs, false, true), rgba(WHITE));
+    const shown = pct * easeOut(st.skillAnim - i * .09), filled = shown / 100 * 26;
+    for (let g = 0; g < 26; g++) {
+      const sx = 372 + g * 15, seg = [[sx, y + 15 * k], [sx + 11, y + 15 * k], [sx + 8, y + 30 * k], [sx - 3, y + 30 * k]];
+      poly(c, seg, g < Math.trunc(filled) ? (g === Math.trunc(filled) - 1 ? rgba(RED) : rgba(WHITE)) : 'rgba(255,255,255,' + 42 / 255 + ')');
+    }
+    txt(c, pct + '%', 770, y + Math.round(10 * k), D(Math.round(20 * Math.max(.8, k))), rgba(WHITE));
+  });
+  drawPageHints(c, [['LEFT/RIGHT', 'Prev \u00B7 Next Tab'], ['ESC', 'Back']]); st.hits = { tabs: hits };
+}
+function fitBio(width, height) {
+  for (let s = 19; s > 11; s--) { const lh = s + 7, lines = wrap(ABOUT, B(s), width); if (lines.length * lh <= height) return [s, lh, lines]; }
+  return [12, 19, wrap(ABOUT, B(12), 560)];
+}
+function pageAbout(c) {
+  c.drawImage(A.pageBg.ABOUT, 0, 0, W, H); A.shards.draw(c, st.t); drawPageHeader(c, 'ABOUT');
+  const x = 48, y = 186, w = 616, h = 458, card = [[x, y], [x + w - 30, y], [x + w, y + 30], [x + w, y + h], [x, y + h]];
+  poly(c, card.map(([a, b]) => [a + 8, b + 10]), 'rgba(16,2,44,' + 150 / 255 + ')'); poly(c, card, rgba(CARD, 244 / 255));
+  c.save(); c.beginPath(); c.rect(76, y + 22, 96, 96); c.clip();
+  const g = c.createLinearGradient(0, y + 22, 0, y + 118); g.addColorStop(0, rgba(BG_TOP)); g.addColorStop(1, rgba(BG_BOT)); c.fillStyle = g; c.fillRect(76, y + 22, 96, 96);
+  if (A.aboutImg) { const ah = Math.trunc(96 * 1.55), aw = A.aboutImg.width * ah / A.aboutImg.height; c.drawImage(A.aboutImg, 76 + Math.trunc((96 - aw) / 2), y + 22, aw, ah); }
+  else txtC(c, NAME.split(/[\s/]+/).map(p => p[0]).join('').slice(0, 2), 124, y + 70, D(40), rgba(WHITE));
+  c.restore(); c.strokeStyle = rgba(SOFT); c.lineWidth = 2; c.strokeRect(77, y + 23, 94, 94);
+  txt(c, NAME, 188, y + 24, B(34, true), rgba(WHITE)); txt(c, ROLE, 189, y + 70, B(15), rgba(SOFT)); poly(c, slant(189, y + 94, 120, 4, 6), rgba(ACCENT));
+  const bioY = y + 134, bioH = 254, [size, lh, lines] = fitBio(w - 56, bioH);
+  let ly = bioY + Math.trunc((bioH - lines.length * lh) / 2); for (const l of lines) { txt(c, l, x + 28, ly, B(size), rgba([228, 218, 250])); ly += lh; }
+  const qy = y + h - 80;
+  poly(c, [[x + 28, qy], [x + w - 28, qy], [x + w - 28, qy + 54], [x + 28, qy + 54]], rgba([26, 18, 62])); poly(c, [[x + 28, qy], [x + 34, qy], [x + 34, qy + 54], [x + 28, qy + 54]], rgba(PINK));
+  txt(c, '“', x + 46, qy + 7, D(20), rgba(PINK));
+  const ql = wrap(QUOTE, B(16, false, true), w - 140).slice(0, 2); ql.forEach((l, j) => txt(c, l, x + 72, qy + 8 + j * 21, B(16, false, true), rgba([238, 228, 255])));
+  if (ql.length === 1) txt(c, '—  ' + titleCase(NAME), x + 72, qy + 33, B(12), rgba(SOFT));
+  drawPageHints(c, [['ESC', 'Back']]); st.hits = {};
+}
+function pageContact(c) {
+  c.drawImage(A.pageBg.CONTACT, 0, 0, W, H); A.shards.draw(c, st.t);
+  const border = [[86, 170], [856, 198], [816, 648], [46, 620]], cx = border.reduce((s, p) => s + p[0], 0) / 4, cy = border.reduce((s, p) => s + p[1], 0) / 4;
+  poly(c, border, rgba(WHITE)); poly(c, border.map(([x, y]) => [x + (cx - x) * .012, y + (cy - y) * .012]), 'rgb(4,6,18)');
+  shadowText(c, 'MAIL', 98, 94, D(88), WHITE, [90, 20, 170]); poly(c, [[104, 184], [332, 192], [328, 202], [100, 194]], rgba(RED));
+  const hits = [], pitch = Math.min(82, Math.trunc((590 - 256 - 58) / Math.max(1, CONTACT.length - 1)));
+  CONTACT.forEach(([label, value], i) => {
+    const amt = st.contactAmt[i], x = 114, y = 256 + i * pitch, wd = 690 + Math.trunc(36 * amt), hg = 58, rise = -10, sk = 14;
+    const p = [[x + sk, y], [x + wd, y + rise], [x + wd - sk, y + rise + hg], [x, y + hg]];
+    poly(c, p, rgba([22, 16, 54])); if (amt > .03) poly(c, p, rgba(WHITE, amt));
+    poly(c, [p[0], [p[0][0] + 108, p[0][1] - 1], [p[3][0] + 108, p[3][1] - 1], p[3]], amt > .5 ? rgba(RED) : rgba([52, 22, 110]));
+    const ix = Math.trunc(p[0][0]) + 54, iy = Math.trunc(p[0][1]) + Math.trunc(hg / 2);
+    if (label.toLowerCase() === 'email' || label.toLowerCase() === 'mail') {
+      c.strokeStyle = rgba(WHITE); c.lineWidth = 3; c.strokeRect(ix - 19, iy - 13, 38, 27); c.beginPath(); c.moveTo(ix - 19, iy - 13); c.lineTo(ix, iy + 5); c.lineTo(ix + 19, iy - 13); c.stroke();
+    } else txtC(c, CONTACT_ICONS[label] || 'MSG', ix, iy, B(15, true), rgba(WHITE));
+    const sel = amt > .5;
+    txt(c, label, Math.trunc(p[0][0]) + 128, Math.trunc(p[0][1]) + 9, B(13, true), rgba(sel ? RED : PINK)); txt(c, value, Math.trunc(p[0][0]) + 128, Math.trunc(p[0][1]) + 29, D(21), rgba(sel ? INK : WHITE));
+    if (!sel) poly(c, [[p[3][0] + 130, p[3][1] + 5], [p[2][0] - 6, p[2][1] - 5], [p[2][0] - 6, p[2][1] - 4], [p[3][0] + 130, p[3][1] + 6]], 'rgba(130,105,190,' + 55 / 255 + ')');
+    hits.push({ x, y: y - 4, w: wd, h: hg + 12, i });
+  });
+  drawPageHints(c, [['UP/DOWN', 'Select'], ['ENTER', 'Open'], ['ESC', 'Close']], 'left'); st.hits = { contact: hits };
+}
+const PAGE_DRAW = { PROJECT: pageProject, SKILLS: pageSkills, ABOUT: pageAbout, CONTACT: pageContact };
+
+/* ---- loading / gate */
+function drawLoading(c, p, gate) {
+  c.drawImage(A.loadBg, 0, 0, W, H); A.loadBubbles.draw(c, st.dt, st.t);
+  const right = W - 64, bx = right - 470, by = H - 150, bw = 350, bh = 16;
+  if (gate) {
+    shadowText(c, 'PRESS ANY KEY', bx, H - 226, D(40), WHITE, DEEP, 3);
+    const a = .55 + .45 * Math.sin(st.t * 4); txt(c, 'or click / tap to start', bx + 2, by - 14, B(18, true, true), rgba(ACCENT, a));
+    txt(c, NAME + ' · PORTFOLIO', bx + 2, by + 18, B(14, true), rgba(SOFT, .8)); return;
+  }
+  shadowText(c, 'NOW LOADING...', bx, H - 226, D(40), WHITE, DEEP, 3);
+  poly(c, slant(bx - 3, by - 3, bw + 6, bh + 6, 7), rgba(WHITE, 110 / 255)); poly(c, slant(bx, by, bw, bh, 6), 'rgba(14,0,48,' + 235 / 255 + ')');
+  const fw = Math.trunc((bw - 8) * p);
+  if (fw > 10) {
+    poly(c, slant(bx + 4, by + 3, fw, bh - 6, 4), rgba(WHITE)); poly(c, slant(bx + 4 + Math.max(0, fw - 12), by + 3, 12, bh - 6, 4), rgba(PINK));
+    c.strokeStyle = rgba([150, 110, 230]); c.lineWidth = 2; c.beginPath(); for (let tx = bx + 24; tx < bx + 4 + fw - 14; tx += 20) { c.moveTo(tx, by + 3); c.lineTo(tx - 3, by + bh - 4); } c.stroke();
+  }
+  txt(c, Math.trunc(p * 100) + '%', bx + bw + 28, by - 14, D(38), rgba(WHITE));
+}
+
+/* ---- header (name top right) */
+function drawHeader(c, alpha) {
+  const f = D(46), w = tw(f, NAME), hx = W - 70 - (w + 28), fh = lineH(46);
+  c.save(); c.globalAlpha = alpha;
+  c.globalAlpha = alpha * 110 / 255; for (const [dx, dy] of [[-3, 0], [3, 0], [0, -3], [0, 3], [-2, -2], [2, 2], [-2, 2], [2, -2]]) txt(c, NAME, hx + 10 + dx, 38 + 6 + dy, f, rgba(ACCENT));
+  c.globalAlpha = alpha; shadowText(c, NAME, hx + 10, 44, f, WHITE, [55, 0, 130]); slantBar(c, hx + 14, 38 + fh + 12, w - 20, 4, rgba(ACCENT), 6); c.restore();
+}
+
+/* ---- actions */
+function openSection(i) {
+  A.snap.x.setTransform(1, 0, 0, 1, 0, 0); A.snap.x.drawImage(canvas, 0, 0);
+  st.wipeT = 0; st.pageOpen = SECTIONS[i]; st.flash = 1; st.skillAnim = 0; play('open');
+}
+function closeSection() { A.snap.x.setTransform(1, 0, 0, 1, 0, 0); A.snap.x.drawImage(canvas, 0, 0); st.wipeT = 0; st.pageOpen = null; st.flash = 1; play('back'); }
+function activateContact() {
+  const [label, value] = CONTACT[st.contactSel], url = contactUrl(label, value); if (!url) return;
+  play('open');
+  if (url.startsWith('mailto:')) { try { navigator.clipboard.writeText(value).then(() => { st.toast = { text: 'EMAIL COPIED', t: st.t }; }, () => {}); } catch (e) {} st.toast = { text: 'EMAIL COPIED', t: st.t }; }
+  openLink(url);
+}
+function exitToGate() { play('exit'); if (audio.music) audio.music.pause(); st.phase = 'gate'; st.pageOpen = null; st.pageProgress = 0; st.wipeT = 1; }
+async function startFromGate() {
+  await initAudio(); play('enter'); startMusic();
+  st.phase = 'loading'; st.loadT = 0; st.pageOpen = null;
+}
+const cyc = (v, n, d) => (v + d + n) % n;
+function moveSel(d) {
+  if (st.pageOpen === 'PROJECT') { st.projSel = cyc(st.projSel, PROJECTS.length, d); play('move'); }
+  else if (st.pageOpen === 'CONTACT') { st.contactSel = cyc(st.contactSel, CONTACT.length, d); play('move'); }
+  else if (!st.pageOpen) { st.selected = cyc(st.selected, SECTIONS.length, d); play('move'); }
+}
+function tabMove(d) { st.skillTab = cyc(st.skillTab, SKILL_TABS.length, d); st.skillAnim = 0; play('move'); }
+function pressKey(k) {
+  if (k === 'esc') { if (st.pageOpen) closeSection(); else exitToGate(); }
+  else if (k === 'm') toggleMute();
+  else if (st.pageOpen === 'SKILLS') { if (k === 'right' || k === 'tab') tabMove(1); else if (k === 'left') tabMove(-1); }
+  else if (st.pageOpen === 'PROJECT' || st.pageOpen === 'CONTACT') { if (k === 'down') moveSel(1); else if (k === 'up') moveSel(-1); else if (st.pageOpen === 'CONTACT' && k === 'enter') activateContact(); }
+  else if (!st.pageOpen) { if (k === 'down') moveSel(1); else if (k === 'up') moveSel(-1); else if (k === 'enter') openSection(st.selected); }
+}
+const KEYMAP = { ArrowDown: 'down', s: 'down', S: 'down', ArrowUp: 'up', w: 'up', W: 'up', ArrowRight: 'right', d: 'right', D: 'right', Tab: 'tab', ArrowLeft: 'left', a: 'left', A: 'left', Enter: 'enter', ' ': 'enter', Escape: 'esc', m: 'm', M: 'm', Backspace: 'esc' };
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (st.phase === 'boot') return;
+  if (st.phase === 'gate') { if (!e.repeat) { e.preventDefault(); startFromGate(); } return; }
+  if (st.phase === 'loading') { if (!e.repeat) st.loadT = Math.max(st.loadT, LOADING_SECONDS); return; }
+  const k = KEYMAP[e.key]; if (!k) return; e.preventDefault();
+  // original ENTER/SPACE only; ESC on menu closes. Number keys not used.
+  if (st.pageOpen === 'ABOUT' && k !== 'esc' && k !== 'm') return;
+  if (e.repeat && (k === 'enter' || k === 'esc')) return;
+  pressKey(k);
+});
+const toDesign = e => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; };
+const inR = (r, x, y) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+canvas.addEventListener('pointermove', e => {
+  if (e.pointerType !== 'mouse' || st.phase !== 'menu' && st.phase !== 'intro') return;
+  const [mx, my] = toDesign(e); let hand = st.hintHits.some(h => inR(h, mx, my));
+  if (!st.pageOpen) st.centers.forEach(([cx, cy], i) => { if (Math.abs(mx - cx) < 230 && Math.abs(my - cy) < GAP / 2) { if (st.selected !== i) { st.selected = i; play('move'); } hand = true; } });
+  else if (st.pageOpen === 'PROJECT') (st.hits.projects || []).forEach(r => { if (inR(r, mx, my)) { if (st.projSel !== r.i) { st.projSel = r.i; play('move'); } hand = true; } });
+  else if (st.pageOpen === 'CONTACT') (st.hits.contact || []).forEach(r => { if (inR(r, mx, my)) { if (st.contactSel !== r.i) { st.contactSel = r.i; play('move'); } hand = !!contactUrl(...CONTACT[r.i]) || hand; } });
+  else if (st.pageOpen === 'SKILLS') (st.hits.tabs || []).forEach(r => { if (inR(r, mx, my)) { if (st.skillTab !== r.i) tabMove(r.i - st.skillTab); hand = true; } });
+  canvas.style.cursor = hand ? 'pointer' : 'default';
+});
+canvas.addEventListener('pointerdown', e => {
+  if (e.button > 0) return; canvas.focus();
+  if (st.phase === 'gate') { startFromGate(); return; }
+  if (st.phase === 'loading') { st.loadT = Math.max(st.loadT, LOADING_SECONDS); return; }
+  if (st.phase !== 'menu' && st.phase !== 'intro') return;
+  const [mx, my] = toDesign(e);
+  const hh = st.hintHits.find(h => inR(h, mx, my));
+  if (hh) { const m = { ESC: 'esc', M: 'm', ENTER: 'enter', 'UP/DOWN': null, 'LEFT/RIGHT': 'right' }[hh.key]; if (m) pressKey(m); return; }
+  if (!st.pageOpen) { st.centers.forEach(([cx, cy], i) => { if (Math.abs(mx - cx) < 230 && Math.abs(my - cy) < GAP / 2) { st.selected = i; openSection(i); } }); }
+  else if (st.pageOpen === 'PROJECT') (st.hits.projects || []).forEach(r => { if (inR(r, mx, my)) { if (st.projSel !== r.i) play('move'); st.projSel = r.i; } });
+  else if (st.pageOpen === 'CONTACT') (st.hits.contact || []).forEach(r => { if (inR(r, mx, my)) { st.contactSel = r.i; activateContact(); } });
+  else if (st.pageOpen === 'SKILLS') (st.hits.tabs || []).forEach(r => { if (inR(r, mx, my) && r.i !== st.skillTab) { st.skillTab = r.i; st.skillAnim = 0; play('move'); } });
+});
+let lastWheel = 0;
+canvas.addEventListener('wheel', e => {
+  if (!st.pageOpen || Math.abs(e.deltaY) < 4 || performance.now() - lastWheel < 140) return; lastWheel = performance.now(); e.preventDefault();
+  if (st.pageOpen === 'PROJECT' || st.pageOpen === 'CONTACT') moveSel(e.deltaY > 0 ? 1 : -1);
+}, { passive: false });
+// vertical swipe on pages with lists
+let sw = null;
+canvas.addEventListener('touchstart', e => { sw = e.touches[0] ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
+canvas.addEventListener('touchend', e => {
+  if (!sw || !e.changedTouches[0]) return; const dx = e.changedTouches[0].clientX - sw[0], dy = e.changedTouches[0].clientY - sw[1]; sw = null;
+  if (Math.abs(dx) < 50 && Math.abs(dy) < 50) return;
+  if (st.pageOpen === 'SKILLS' && Math.abs(dx) > Math.abs(dy)) tabMove(dx < 0 ? 1 : -1);
+  else if ((!st.pageOpen || st.pageOpen === 'PROJECT') && Math.abs(dy) > Math.abs(dx)) moveSel(dy < 0 ? 1 : -1);
+}, { passive: true });
+
+/* ---- frame */
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(.05, (now - last) / 1000); last = now; st.dt = dt;
+  if (!A || st.phase === 'boot') return;
+  const c = ctx; st.t += dt; const sm = 1 - Math.exp(-dt * 14);
+  if (st.phase === 'gate') { drawLoading(c, 0, true); return; }
+  st.barPos += (st.selected - st.barPos) * sm; st.amounts = st.amounts.map((a, i) => a + ((i === st.selected ? 1 : 0) - a) * sm);
+  st.projAmt = st.projAmt.map((a, i) => a + ((i === st.projSel ? 1 : 0) - a) * sm); st.contactAmt = st.contactAmt.map((a, i) => a + ((i === st.contactSel ? 1 : 0) - a) * sm);
+  st.pageProgress += ((st.pageOpen ? 1 : 0) - st.pageProgress) * (1 - Math.exp(-dt * 12));
+  if (st.skillAnim < 1.6) st.skillAnim += dt * 1.5; A.shards.update(dt); st.flash = Math.max(0, st.flash - dt * 3.5);
+  st.hintHits = [];
+  if (st.phase === 'loading') {
+    st.loadT += dt; const k = clamp(st.loadT / LOADING_SECONDS); drawLoading(c, smooth3(k), false);
+    if (st.loadT >= LOADING_SECONDS + .4) { st.phase = 'intro'; st.introT = 0; play('intro'); }
+    return;
+  }
+  if (st.phase === 'intro') { st.introT += dt; if (st.introT >= INTRO_SECONDS) st.phase = 'menu'; }
+  const intro = st.phase === 'intro' ? st.introT : null; st.wipeT = Math.min(1, st.wipeT + dt * 2.8);
+  const needMenu = !st.pageOpen || st.pageProgress < .97;
+  if (needMenu) {
+    c.drawImage(A.menuBg, 0, 0, W, H);
+    A.caustics.forEach((cv, k) => { c.globalAlpha = clamp((125 + 105 * Math.sin(st.t * 1.3 + k * 2.2)) / 255); c.drawImage(cv, 0, 0, W, H); });
+    c.globalAlpha = clamp((150 + 70 * Math.sin(st.t * .8)) / 255); c.drawImage(A.rays, 0, 0, W, H); c.globalAlpha = 1;
+    for (let i = 0; i < 14; i++) { const w = 60 + (i * 37) % 120, y = 16 + i * 10 + Math.sin(st.t * 1.3 + i) * 4, x = W - 600 + (i * 53 + st.t * 30) % 440; poly(c, [[x, y], [x + w, y - 3], [x + w - 14, y + 4], [x - 8, y + 5]], rgba(SOFT, 95 / 255)); }
+    A.bubbles.draw(c, dt, st.t); drawHeader(c, intro == null ? 1 : easeOut((intro - .35) / .8));
+  }
+  if (st.pageOpen) {
+    if (st.pageProgress < .97) {
+      A.layer.x.clearRect(0, 0, W, H); PAGE_DRAW[st.pageOpen](A.layer.x);
+      c.globalAlpha = Math.max(st.pageProgress, .02); c.drawImage(A.layer.c, Math.round((1 - st.pageProgress) * 90), 0, W, H); c.globalAlpha = 1;
+    } else PAGE_DRAW[st.pageOpen](c);
+  } else {
+    if (intro != null) {
+      const b = 1 - easeOut((intro - .12) / .9); if (b > .01) { c.fillStyle = rgba(WHITE, b); c.fillRect(0, 0, W, H); } A.splash.draw(c, intro);
+    }
+    drawMenu(c, intro); drawMenuHints(c);
+  }
+  if (st.wipeT < 1) drawWipe(c, st.wipeT);
+  if (st.flash > 0) { c.fillStyle = rgba(WHITE, 70 * st.flash / 255); c.fillRect(0, 0, W, H); }
+  if (st.toast) { const age = st.t - st.toast.t; if (age > 1.8) st.toast = null; else { const f = D(18), w = tw(f, st.toast.text) + 44; c.globalAlpha = clamp(Math.min(1, (1.8 - age) * 3)); pill(c, (W - w) / 2, H - 112, w, 34, rgba(PINK)); txtC(c, st.toast.text, W / 2, H - 112 + 17, f, rgba(DEEP)); c.globalAlpha = 1; } }
+}
+// layer canvas used for sliding pages needs the design transform
+async function init() {
+  fetchSounds();
+  const withTimeout = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms))]);
+  await withTimeout(Promise.all([D(40).f, B(16, true, true).f, B(16, true).f, B(16).f, B(16, false, true).f].map(f => document.fonts.load(f, 'Ag'))), 3500).catch(() => {});
+  const imgs = {}; await Promise.all(['character', ...Object.values(TAB_ART)].map(async n => { imgs[n] = await loadImg('assets/' + n + '.webp'); }));
+  const tick = () => new Promise(r => setTimeout(r, 0));
+  A = { layer: mk(), snap: mkReal(RW, RH), shards: new Shards(), bubbles: new Bubbles(14, 3), loadBubbles: new Bubbles(14, 8), splash: new Splash(), pageBg: {} };
+  A.bars = makeBarSprites(); A.caustics = [makeCaustics(7), makeCaustics(23)]; A.rays = makeRays(); A.loadBg = makeLoadingBg(); await tick();
+  A.menuBg = makeMenuScene(imgs.character); await tick();
+  const char = imgs.character;
+  for (const sec of SECTIONS) {
+    const raw = imgs[TAB_ART[sec]] || char, art = raw ? fitArt(raw, 620, 640) : null, [dark, kind] = PAGE_STYLE[sec];
+    A.pageBg[sec] = makePageBg(dark, kind, art, PAGE_ART[sec]); await tick();
+  }
+  const ab = imgs[TAB_ART.ABOUT] || char; A.aboutImg = ab ? toHeight(ab, Math.trunc(96 * 1.55)) : null;
+  if (A.aboutImg) { const t = A.aboutImg; A.aboutImg = Object.assign(t, {}); A.aboutImgDesign = [Math.round(t.width / S), Math.round(t.height / S)]; }
+  st.phase = 'gate'; document.getElementById('boot').classList.add('done'); canvas.focus();
+}
+requestAnimationFrame(frame);
+init();
+window.__st = st;
+})();
+</script>
+
+</body>
+</html>
